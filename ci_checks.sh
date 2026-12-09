@@ -3,7 +3,7 @@
 # The script runs almost all CI checks locally.
 #
 # Requires installed:
-# - Rust `1.94.1`
+# - Rust `1.95.0`
 # - Nightly rust formatter
 # - `cargo install cargo-sort`
 

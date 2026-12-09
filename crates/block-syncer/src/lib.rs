@@ -6,3 +6,10 @@
 pub mod block_syncer;
 mod compression_database;
 pub mod config;
+pub mod replay;
+
+// Dev-dependencies of the integration tests.
+#[cfg(test)]
+use fuel_core_client as _;
+#[cfg(test)]
+use postcard as _;

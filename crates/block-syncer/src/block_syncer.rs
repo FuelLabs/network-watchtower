@@ -6,6 +6,7 @@ use crate::{
         StorageTransactionExtension,
     },
     config::Config,
+    replay::replay_block,
 };
 use anyhow::anyhow;
 use fuel_block_fetcher::BlockFetcher;
@@ -60,17 +61,18 @@ use fuel_core_types::{
             poa::PoAConsensus,
             Consensus,
         },
-        primitives::DaBlockHeight,
+        primitives::{
+            BlockId,
+            DaBlockHeight,
+        },
         SealedBlock,
     },
-    fuel_tx::field::{
-        InputContract,
-        MintGasPrice,
+    fuel_types::{
+        BlockHeight,
+        ChainId,
     },
-    fuel_types::BlockHeight,
     services::{
         block_importer::ImportResult,
-        block_producer::Components,
         Uncommitted,
     },
 };
@@ -78,6 +80,7 @@ use futures::StreamExt;
 use std::sync::Arc;
 
 pub struct BlockSyncer {
+    chain_id: ChainId,
     compression_config: CompressionConfig,
     block_fetcher: BlockFetcher,
     on_chain_database: Database<OnChain>,
@@ -91,6 +94,11 @@ impl BlockSyncer {
     pub fn new(fuel_service: &FuelService, config: Config) -> anyhow::Result<Self> {
         let block_fetcher = BlockFetcher::new(config.fuel_sentry_url)?;
         let fuel_config = &fuel_service.shared.config;
+        let chain_id = fuel_config
+            .snapshot_reader
+            .chain_config()
+            .consensus_parameters
+            .chain_id();
         let db_path = fuel_config.combined_db_config.database_path.clone();
         let compression_config = CompressionConfig {
             temporal_registry_retention: config.compression.into(),
@@ -115,6 +123,7 @@ impl BlockSyncer {
             .ok_or(anyhow!("Relayer is not enabled"))?;
 
         Ok(Self {
+            chain_id,
             compression_config,
             block_fetcher,
             on_chain_database,
@@ -318,31 +327,16 @@ impl BlockSyncer {
             .into_changes();
 
         if !less_than_on_chain {
+            let expected_block_id = expected_block_id(&compressed_block);
             let decompressed_block = self.decompress_block(compressed_block).await?;
 
-            let mut transactions = decompressed_block.transactions;
-            let maybe_mint_tx = transactions.pop();
-            let mint_tx =
-                maybe_mint_tx
-                    .and_then(|tx| tx.as_mint().cloned())
-                    .ok_or(anyhow!(
-                        "The last transaction in the block should be a mint transaction"
-                    ))?;
-
-            let gas_price = *mint_tx.gas_price();
-            let coinbase_recipient = mint_tx.input_contract().contract_id;
-
-            let component = Components {
-                header_to_produce: decompressed_block.header,
-                transactions_source: transactions,
-                coinbase_recipient,
-                gas_price,
-            };
-
-            let (execution_result, changes) = self
-                .executor
-                .produce_without_commit_from_vector(component)?
-                .into();
+            let (execution_result, changes) = replay_block(
+                &self.executor,
+                &self.chain_id,
+                decompressed_block,
+                expected_block_id,
+            )?
+            .into();
 
             let sealed_block = SealedBlock {
                 entity: execution_result.block,
@@ -425,5 +419,14 @@ impl BlockSyncer {
             decompress(self.compression_config, decompression_db, block).await?;
 
         Ok(decompressed_block)
+    }
+}
+
+/// The block ID recorded in the DA header. Only the fault-proving payload has one.
+fn expected_block_id(block: &VersionedCompressedBlock) -> Option<BlockId> {
+    match block {
+        #[cfg(feature = "fault-proving")]
+        VersionedCompressedBlock::V1(block) => Some(block.header.block_id),
+        _ => None,
     }
 }
