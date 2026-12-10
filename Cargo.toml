@@ -28,21 +28,22 @@ fuel-block-fetcher = { path = "crates/block-fetcher" }
 fuel-block-syncer = { path = "crates/block-syncer" }
 # The whole `fuel-core` family must move in lockstep: `fuel-core-bin` builds a
 # `fuel_core::service::Config` with an exhaustive struct literal, so a `fuel-core` newer
-# than the `fuel-core-bin` beside it does not compile. 0.48.3 is the newest release of
-# `fuel-core` itself, but `fuel-core-bin` 0.48.3 was never published to crates.io, so
-# 0.48.2 is the newest version of the family that exists as a complete, consistent set.
-# The `=` requirements keep `cargo update` from splitting the family.
-fuel-core = { version = "=0.48.2" }
-fuel-core-bin = { version = "=0.48.2", default-features = false, features = ["rocksdb-production", "relayer"] }
-fuel-core-client = { version = "=0.48.2" }
+# than the `fuel-core-bin` beside it does not compile.
+# The family is pinned to the fee-assets draft of Fuel Core (FuelLabs/fuel-core#3366) so
+# the syncer can decode `FeeAsset` policies and replay blocks with several Mints. Every
+# member, including `fuel-core-bin`, must come from the same revision. Replace these Git
+# pins with the released versions once Fuel VM and Fuel Core ship fee assets.
+fuel-core = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-bin = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb", default-features = false, features = ["rocksdb-production", "relayer"] }
+fuel-core-client = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
 fuel-core-client-ext = { path = "crates/client-ext" }
-fuel-core-compression = { version = "=0.48.2" }
-fuel-core-compression-service = { version = "=0.48.2" }
-fuel-core-poa = { version = "=0.48.2" }
-fuel-core-relayer = { version = "=0.48.2" }
-fuel-core-services = { version = "=0.48.2" }
-fuel-core-storage = { version = "=0.48.2" }
-fuel-core-types = { version = "=0.48.2", features = ["da-compression"] }
+fuel-core-compression = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-compression-service = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-poa = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-relayer = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-services = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-storage = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb" }
+fuel-core-types = { git = "https://github.com/FuelLabs/fuel-core", rev = "c4de19d56d08d76f4aed438c925799bbc4e742bb", features = ["da-compression"] }
 fuel-network-watchtower-downloader = { path = "crates/downloader" }
 futures = "0.3"
 futures-util = "0.3"
